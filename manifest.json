@@ -1,0 +1,35 @@
+{
+  "name": "FocusFlow — Pomodoro Timer",
+  "short_name": "FocusFlow",
+  "description": "A beautiful Pomodoro focus timer to boost your productivity.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12083A",
+  "theme_color": "#7B2FBE",
+  "scope": "./",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Start Focus",
+      "short_name": "Focus",
+      "description": "Start a 25-minute focus session",
+      "url": "./index.html?mode=focus",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

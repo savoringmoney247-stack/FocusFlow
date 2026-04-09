@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="FocusFlow – A beautiful Pomodoro timer PWA" />
+  <meta name="theme-color" content="#7B2FBE" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FocusFlow" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>FocusFlow</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ════════════════════════════════════════
+       TOKENS
+    ════════════════════════════════════════ */
+    :root {
+      --bg:         #0D0720;
+      --bg2:        #160E30;
+      --surface:    #1E1540;
+      --surface2:   #261B4E;
+      --border:     rgba(160,100,255,0.18);
+      --purple:     #8B3DFF;
+      --purple-lt:  #B47EFF;
+      --purple-dim: #4A1E8A;
+      --accent:     #E040FB;
+      --text:       #EDE6FF;
+      --muted:      rgba(200,180,255,0.45);
+      --ring-bg:    rgba(90,40,160,0.25);
+      --shadow:     0 8px 40px rgba(100,40,200,0.35);
+      --glow:       0 0 60px rgba(140,60,255,0.25);
+      --radius:     20px;
+      --ff-head:    'DM Serif Display', serif;
+      --ff-body:    'Outfit', sans-serif;
+    }
+
+    /* ════════════════════════════════════════
+       RESET & BASE
+    ════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--ff-body);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* ════════════════════════════════════════
+       BACKGROUND ATMOSPHERE
+    ════════════════════════════════════════ */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 70% 55% at 50% 0%,   rgba(123,47,190,0.28) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 40% at 85% 75%,  rgba(224,64,251,0.12) 0%, transparent 65%),
+        radial-gradient(ellipse 55% 45% at 10% 80%,  rgba(80,30,160,0.20) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    /* ════════════════════════════════════════
+       APP SHELL
+    ════════════════════════════════════════ */
+    #app {
+      position: relative; z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: env(safe-area-inset-top, 16px) 20px env(safe-area-inset-bottom, 16px);
+      gap: 0;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    /* ════════════════════════════════════════
+       HEADER
+    ════════════════════════════════════════ */
+    header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 0 10px;
+    }
+    .logo {
+      font-family: var(--ff-head);
+      font-size: 1.55rem;
+      letter-spacing: -0.01em;
+      background: linear-gradient(135deg, #C89AFF, #E040FB);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .logo span { font-style: italic; }
+    .streak-badge {
+      display: flex; align-items: center; gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      color: var(--purple-lt);
+      font-weight: 500;
+    }
+    .streak-badge .fire { font-size: 1rem; }
+
+    /* ════════════════════════════════════════
+       MODE TABS
+    ════════════════════════════════════════ */
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 4px;
+      gap: 2px;
+      margin: 10px 0 18px;
+      width: 100%;
+    }
+    .tab {
+      flex: 1;
+      border: none;
+      border-radius: 100px;
+      padding: 8px 6px;
+      font-family: var(--ff-body);
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.25s ease;
+      letter-spacing: 0.02em;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      color: #fff;
+      box-shadow: 0 2px 16px rgba(139,61,255,0.4);
+    }
+    .tab:not(.active):hover { color: var(--purple-lt); }
+
+    /* ════════════════════════════════════════
+       TIMER RING
+    ════════════════════════════════════════ */
+    .ring-wrap {
+      position: relative;
+      width: min(74vw, 280px);
+      height: min(74vw, 280px);
+      flex-shrink: 0;
+    }
+    .ring-wrap svg {
+      width: 100%; height: 100%;
+      transform: rotate(-90deg);
+    }
+    .ring-track { fill: none; stroke: var(--ring-bg); }
+    .ring-progress {
+      fill: none;
+      stroke-linecap: round;
+      stroke: url(#ringGrad);
+      transition: stroke-dashoffset 1s linear;
+      filter: drop-shadow(0 0 6px rgba(180,126,255,0.6));
+    }
+    .ring-center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 2px;
+    }
+    #timer-display {
+      font-family: var(--ff-head);
+      font-size: clamp(2.8rem, 14vw, 4.2rem);
+      letter-spacing: -0.02em;
+      line-height: 1;
+      background: linear-gradient(160deg, #fff 30%, var(--purple-lt));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    #mode-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .session-dots {
+      display: flex; gap: 5px; margin-top: 8px;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      transition: all 0.3s ease;
+    }
+    .dot.done {
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      box-shadow: 0 0 8px rgba(139,61,255,0.5);
+      border-color: transparent;
+    }
+
+    /* ════════════════════════════════════════
+       CONTROLS
+    ════════════════════════════════════════ */
+    .controls {
+      display: flex; align-items: center;
+      gap: 14px;
+      margin: 22px 0 18px;
+    }
+    .btn-icon {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--purple-lt);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .btn-icon:hover { background: var(--surface2); color: #fff; transform: scale(1.08); }
+    .btn-icon:active { transform: scale(0.95); }
+
+    .btn-play {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      color: #fff;
+      font-size: 1.6rem;
+      cursor: pointer;
+      box-shadow: 0 4px 28px rgba(139,61,255,0.55), 0 0 0 0 rgba(139,61,255,0.4);
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+    .btn-play:hover { transform: scale(1.08); box-shadow: 0 6px 36px rgba(139,61,255,0.7); }
+    .btn-play:active { transform: scale(0.95); }
+    .btn-play.running {
+      animation: pulseGlow 2.5s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 4px 28px rgba(139,61,255,0.55), 0 0 0 0 rgba(139,61,255,0.35); }
+      50%       { box-shadow: 0 4px 28px rgba(139,61,255,0.55), 0 0 0 14px rgba(139,61,255,0); }
+    }
+
+    /* ════════════════════════════════════════
+       TASK INPUT
+    ════════════════════════════════════════ */
+    .task-section {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .task-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .task-input-row {
+      display: flex; gap: 8px;
+    }
+    .task-input {
+      flex: 1;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: var(--ff-body);
+      font-size: 0.88rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .task-input::placeholder { color: var(--muted); }
+    .task-input:focus { border-color: var(--purple); }
+    .task-add-btn {
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      border: none;
+      border-radius: 10px;
+      width: 36px; height: 36px;
+      color: #fff;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .task-add-btn:hover { opacity: 0.85; transform: scale(1.05); }
+
+    .task-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 130px; overflow-y: auto; }
+    .task-list::-webkit-scrollbar { width: 3px; }
+    .task-list::-webkit-scrollbar-thumb { background: var(--purple-dim); border-radius: 3px; }
+    .task-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px;
+      background: var(--bg2);
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+      animation: slideIn 0.25s ease;
+    }
+    .task-item.active-task { border-color: var(--purple); background: rgba(139,61,255,0.1); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .task-check {
+      width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border);
+      cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      background: transparent;
+    }
+    .task-check.checked {
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      border-color: transparent;
+    }
+    .task-check.checked::after { content: '✓'; font-size: 0.65rem; color: #fff; }
+    .task-text {
+      flex: 1;
+      font-size: 0.85rem;
+      color: var(--text);
+      cursor: pointer;
+      transition: color 0.2s;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .task-text.done { color: var(--muted); text-decoration: line-through; }
+    .task-del {
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 0.9rem; padding: 2px 4px;
+      transition: color 0.2s;
+    }
+    .task-del:hover { color: #ff6b9d; }
+
+    /* ════════════════════════════════════════
+       STATS BAR
+    ════════════════════════════════════════ */
+    .stats-bar {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+    }
+    .stat-card {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .stat-val {
+      font-family: var(--ff-head);
+      font-size: 1.4rem;
+      background: linear-gradient(135deg, var(--purple-lt), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+    .stat-lbl {
+      font-size: 0.63rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ════════════════════════════════════════
+       TOAST NOTIFICATION
+    ════════════════════════════════════════ */
+    #toast {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 16px) + 16px);
+      left: 50%; transform: translateX(-50%) translateY(80px);
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 100px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      box-shadow: 0 4px 24px rgba(139,61,255,0.5);
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.35s;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 999;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ════════════════════════════════════════
+       INSTALL BANNER
+    ════════════════════════════════════════ */
+    #install-banner {
+      display: none;
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+      left: 16px; right: 16px;
+      max-width: 400px;
+      margin: 0 auto;
+      background: var(--surface2);
+      border: 1px solid var(--purple);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      z-index: 900;
+      animation: slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    #install-banner.visible { display: block; }
+    .install-row { display: flex; align-items: center; gap: 10px; }
+    .install-icon { font-size: 1.8rem; }
+    .install-text { flex: 1; }
+    .install-text strong { font-size: 0.9rem; display: block; color: var(--text); }
+    .install-text small { font-size: 0.75rem; color: var(--muted); }
+    .install-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-install {
+      flex: 1;
+      background: linear-gradient(135deg, var(--purple), var(--accent));
+      border: none; border-radius: 100px;
+      color: #fff; font-family: var(--ff-body); font-size: 0.82rem; font-weight: 600;
+      padding: 9px; cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-install:hover { opacity: 0.88; }
+    .btn-dismiss {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 100px;
+      color: var(--muted); font-family: var(--ff-body); font-size: 0.82rem;
+      padding: 9px 16px; cursor: pointer;
+    }
+
+    /* ════════════════════════════════════════
+       MISC
+    ════════════════════════════════════════ */
+    .spacer { flex: 1; }
+
+    @media (max-height: 680px) {
+      .ring-wrap { width: min(60vw, 220px); height: min(60vw, 220px); }
+      .controls { margin: 14px 0 12px; }
+      #timer-display { font-size: clamp(2.2rem, 12vw, 3.4rem); }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">Focus<span>Flow</span></div>
+    <div class="streak-badge">
+      <span class="fire">🔥</span>
+      <span id="streak-count">0</span> day streak
+    </div>
+  </header>
+
+  <!-- MODE TABS -->
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-mode="focus"   onclick="setMode('focus')">🎯 Focus</button>
+    <button class="tab"        data-mode="short"   onclick="setMode('short')">☕ Short</button>
+    <button class="tab"        data-mode="long"    onclick="setMode('long')">🌿 Long</button>
+    <button class="tab"        data-mode="custom"  onclick="setMode('custom')">⚙️ Custom</button>
+  </div>
+
+  <!-- RING TIMER -->
+  <div class="ring-wrap">
+    <svg viewBox="0 0 280 280" aria-hidden="true">
+      <defs>
+        <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%"   stop-color="#B47EFF"/>
+          <stop offset="100%" stop-color="#E040FB"/>
+        </linearGradient>
+      </defs>
+      <circle class="ring-track"    cx="140" cy="140" r="118" stroke-width="10"/>
+      <circle class="ring-progress" cx="140" cy="140" r="118" stroke-width="10"
+              id="ring" stroke-dasharray="741.4" stroke-dashoffset="0"/>
+    </svg>
+    <div class="ring-center">
+      <div id="timer-display">25:00</div>
+      <div id="mode-label">FOCUS TIME</div>
+      <div class="session-dots" id="session-dots"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="btn-icon" onclick="resetTimer()" title="Reset" aria-label="Reset">↺</button>
+    <button class="btn-play" id="play-btn" onclick="toggleTimer()" aria-label="Start">▶</button>
+    <button class="btn-icon" onclick="skipSession()" title="Skip" aria-label="Skip">⏭</button>
+  </div>
+
+  <!-- TASKS -->
+  <div class="task-section">
+    <div class="task-label">Current Tasks</div>
+    <div class="task-input-row">
+      <input class="task-input" id="task-input" type="text"
+             placeholder="What are you working on?"
+             maxlength="60"
+             onkeydown="if(event.key==='Enter') addTask()"/>
+      <button class="task-add-btn" onclick="addTask()" aria-label="Add task">+</button>
+    </div>
+    <div class="task-list" id="task-list"></div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <!-- STATS -->
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-val" id="stat-sessions">0</div>
+      <div class="stat-lbl">Sessions</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-minutes">0</div>
+      <div class="stat-lbl">Minutes</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-tasks">0</div>
+      <div class="stat-lbl">Done</div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <div class="install-row">
+    <div class="install-icon">📲</div>
+    <div class="install-text">
+      <strong>Install FocusFlow</strong>
+      <small>Add to your home screen for the best experience</small>
+    </div>
+  </div>
+  <div class="install-actions">
+    <button class="btn-install" onclick="installApp()">Install App</button>
+    <button class="btn-dismiss" onclick="dismissInstall()">Not now</button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   STATE
+════════════════════════════════════════ */
+const MODES = {
+  focus:  { label: 'FOCUS TIME',   mins: 25, emoji: '🎯' },
+  short:  { label: 'SHORT BREAK',  mins: 5,  emoji: '☕' },
+  long:   { label: 'LONG BREAK',   mins: 15, emoji: '🌿' },
+  custom: { label: 'CUSTOM',       mins: 0,  emoji: '⚙️' }
+};
+
+let currentMode   = 'focus';
+let totalSeconds  = 25 * 60;
+let remaining     = totalSeconds;
+let running       = false;
+let interval      = null;
+let sessions      = parseInt(localStorage.getItem('ff_sessions') || '0');
+let minutesDone   = parseInt(localStorage.getItem('ff_minutes')  || '0');
+let tasksDone     = parseInt(localStorage.getItem('ff_tasks')    || '0');
+let streak        = parseInt(localStorage.getItem('ff_streak')   || '0');
+let lastDate      = localStorage.getItem('ff_lastdate') || '';
+let tasks         = JSON.parse(localStorage.getItem('ff_tasks_list') || '[]');
+let sessionCount  = 0; // sessions in current cycle (max 4)
+
+const CIRCUMFERENCE = 2 * Math.PI * 118; // 741.4
+
+/* ════════════════════════════════════════
+   INIT
+════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  updateStreak();
+  renderStats();
+  renderDots();
+  renderTasks();
+  updateRing(1);
+});
+
+/* ════════════════════════════════════════
+   MODE
+════════════════════════════════════════ */
+function setMode(mode) {
+  if (running) stopTimer();
+  currentMode = mode;
+
+  if (mode === 'custom') {
+    const val = prompt('Enter minutes (1-120):', '30');
+    const mins = Math.min(120, Math.max(1, parseInt(val) || 30));
+    MODES.custom.mins = mins;
+  }
+
+  totalSeconds = MODES[mode].mins * 60;
+  remaining    = totalSeconds;
+  document.getElementById('mode-label').textContent = MODES[mode].label;
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.mode === mode));
+  updateDisplay();
+  updateRing(1);
+}
+
+/* ════════════════════════════════════════
+   TIMER
+════════════════════════════════════════ */
+function toggleTimer() {
+  running ? stopTimer() : startTimer();
+}
+
+function startTimer() {
+  if (remaining <= 0) resetTimer();
+  running = true;
+  document.getElementById('play-btn').innerHTML = '⏸';
+  document.getElementById('play-btn').classList.add('running');
+  interval = setInterval(tick, 1000);
+}
+
+function stopTimer() {
+  running = false;
+  clearInterval(interval);
+  document.getElementById('play-btn').innerHTML = '▶';
+  document.getElementById('play-btn').classList.remove('running');
+}
+
+function tick() {
+  remaining--;
+  updateDisplay();
+  updateRing(remaining / totalSeconds);
+  if (remaining <= 0) sessionComplete();
+}
+
+function resetTimer() {
+  stopTimer();
+  remaining = totalSeconds;
+  updateDisplay();
+  updateRing(1);
+}
+
+function skipSession() {
+  stopTimer();
+  sessionComplete(true);
+}
+
+function sessionComplete(skipped = false) {
+  stopTimer();
+  remaining = 0;
+  updateRing(0);
+
+  if (currentMode === 'focus' && !skipped) {
+    sessions++;
+    sessionCount = (sessionCount % 4) + 1;
+    minutesDone += MODES.focus.mins;
+    localStorage.setItem('ff_sessions', sessions);
+    localStorage.setItem('ff_minutes',  minutesDone);
+    saveStreak();
+    renderStats();
+    renderDots();
+    showToast('🎉 Focus session complete!');
+    vibrate([200, 100, 200, 100, 400]);
+    notifyUser('Session complete!', 'Great job! Time for a break.');
+    // Auto-switch to short break
+    setTimeout(() => setMode(sessionCount % 4 === 0 ? 'long' : 'short'), 1200);
+  } else if (!skipped) {
+    showToast('Break over — back to focus!');
+    vibrate([300]);
+    setTimeout(() => setMode('focus'), 1200);
+  }
+}
+
+/* ════════════════════════════════════════
+   DISPLAY
+════════════════════════════════════════ */
+function updateDisplay() {
+  const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+  const s = (remaining % 60).toString().padStart(2, '0');
+  document.getElementById('timer-display').textContent = `${m}:${s}`;
+  document.title = `${m}:${s} — FocusFlow`;
+}
+
+function updateRing(ratio) {
+  const offset = CIRCUMFERENCE * (1 - ratio);
+  document.getElementById('ring').style.strokeDashoffset = offset;
+}
+
+function renderDots() {
+  const wrap = document.getElementById('session-dots');
+  wrap.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < (sessionCount % 4 === 0 && sessionCount > 0 ? 4 : sessionCount % 4) ? ' done' : '');
+    wrap.appendChild(d);
+  }
+}
+
+/* ════════════════════════════════════════
+   TASKS
+════════════════════════════════════════ */
+function addTask() {
+  const inp = document.getElementById('task-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  tasks.unshift({ id: Date.now(), text, done: false });
+  inp.value = '';
+  saveTasks();
+  renderTasks();
+}
+
+function toggleTask(id) {
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  t.done = !t.done;
+  if (t.done) {
+    tasksDone++;
+    localStorage.setItem('ff_tasks', tasksDone);
+    renderStats();
+    showToast('✅ Task done!');
+  }
+  saveTasks();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveTasks();
+  renderTasks();
+}
+
+function saveTasks() {
+  localStorage.setItem('ff_tasks_list', JSON.stringify(tasks));
+}
+
+function renderTasks() {
+  const list = document.getElementById('task-list');
+  if (!tasks.length) { list.innerHTML = ''; return; }
+  list.innerHTML = tasks.map(t => `
+    <div class="task-item${t.done ? '' : ' active-task'}">
+      <div class="task-check${t.done ? ' checked' : ''}" onclick="toggleTask(${t.id})"></div>
+      <div class="task-text${t.done ? ' done' : ''}" onclick="toggleTask(${t.id})">${escHtml(t.text)}</div>
+      <button class="task-del" onclick="deleteTask(${t.id})" aria-label="Delete">✕</button>
+    </div>`).join('');
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ════════════════════════════════════════
+   STATS
+════════════════════════════════════════ */
+function renderStats() {
+  document.getElementById('stat-sessions').textContent = sessions;
+  document.getElementById('stat-minutes').textContent  = minutesDone;
+  document.getElementById('stat-tasks').textContent    = tasksDone;
+  document.getElementById('streak-count').textContent  = streak;
+}
+
+function saveStreak() {
+  const today = new Date().toDateString();
+  if (lastDate !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    streak = (lastDate === yesterday) ? streak + 1 : 1;
+    lastDate = today;
+    localStorage.setItem('ff_streak',   streak);
+    localStorage.setItem('ff_lastdate', lastDate);
+  }
+}
+
+function updateStreak() {
+  const today     = new Date().toDateString();
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  if (lastDate !== today && lastDate !== yesterday && lastDate !== '') {
+    streak = 0;
+    localStorage.setItem('ff_streak', 0);
+  }
+  renderStats();
+}
+
+/* ════════════════════════════════════════
+   UTILS
+════════════════════════════════════════ */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function vibrate(pattern) {
+  if (navigator.vibrate) navigator.vibrate(pattern);
+}
+
+function notifyUser(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: 'icon-192.png' });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') new Notification(title, { body, icon: 'icon-192.png' });
+    });
+  }
+}
+
+/* ════════════════════════════════════════
+   SERVICE WORKER
+════════════════════════════════════════ */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(reg => {
+    console.log('[FocusFlow] SW registered', reg.scope);
+  }).catch(err => console.warn('[FocusFlow] SW error', err));
+}
+
+/* ════════════════════════════════════════
+   PWA INSTALL
+════════════════════════════════════════ */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const dismissed = sessionStorage.getItem('ff_install_dismissed');
+  if (!dismissed) {
+    setTimeout(() => document.getElementById('install-banner').classList.add('visible'), 3000);
+  }
+});
+
+function installApp() {
+  document.getElementById('install-banner').classList.remove('visible');
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(result => {
+      if (result.outcome === 'accepted') showToast('🎉 FocusFlow installed!');
+      deferredPrompt = null;
+    });
+  }
+}
+
+function dismissInstall() {
+  document.getElementById('install-banner').classList.remove('visible');
+  sessionStorage.setItem('ff_install_dismissed', '1');
+}
+
+window.addEventListener('appinstalled', () => {
+  showToast('✅ App installed successfully!');
+  deferredPrompt = null;
+});
+
+// Request notification permission early (non-intrusive)
+if ('Notification' in window && Notification.permission === 'default') {
+  setTimeout(() => Notification.requestPermission(), 8000);
+}
+</script>
+</body>
+</html>
